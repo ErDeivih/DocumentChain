@@ -75,13 +75,18 @@ export class VerificationService {
    * @returns Resultado de verificación con datos del documento, versiones, firmas y blockchain
    */
   static async verifyFileByHash(fileBuffer: Buffer): Promise<VerificationResult> {
-    // El seed y el frontend almacenan contentHash con prefijo '0x': '0x' + sha256hex.
-    // calculateHash() devuelve solo el hex sin prefijo → no coincide con lo almacenado en BD.
-    // Fix: añadir '0x' para que la búsqueda WHERE contentHash = ... encuentre el documento.
-    const contentHash = '0x' + calculateHash(fileBuffer);
-    
+    // El frontend guarda el hash sin prefijo y el seed lo guarda con '0x': se aceptan ambos.
+    // También se busca en el hash de cada versión, para que un archivo antiguo siga verificándose.
+    const hash = calculateHash(fileBuffer);
+    const candidates = [hash, '0x' + hash];
+
     const document = await prisma.document.findFirst({
-      where: { contentHash },
+      where: {
+        OR: [
+          { contentHash: { in: candidates } },
+          { versions: { some: { contentHash: { in: candidates } } } },
+        ],
+      },
       include: {
         owner: { select: { username: true } },
         versions: { include: { user: { select: { username: true } } } },

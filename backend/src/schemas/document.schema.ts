@@ -5,7 +5,7 @@ const isUuidOrCuid = (value: string) => {
 };
 
 const isCuidOrEthereumAddress = (value: string) => {
-  return z.string().cuid().safeParse(value).success || /^0x[a-fA-F0-9]{40}$/.test(value);
+  return isUuidOrCuid(value) || /^0x[a-fA-F0-9]{40}$/.test(value);
 };
 
 const documentIdParamSchema = z.string().refine(isUuidOrCuid, 'ID de documento inválido');
