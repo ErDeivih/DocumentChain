@@ -133,7 +133,7 @@ export class FileCrypto {
       'raw',
       rawKey,
       { name: 'AES-GCM', length: FileCrypto.AES_KEY_LENGTH },
-      false,
+      true, // extraíble: encryptFileWithKey vuelve a exportarla para cifrarla con la clave pública del propietario
       ['encrypt']
     );
   }
