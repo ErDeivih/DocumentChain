@@ -48,13 +48,13 @@ Abre **http://localhost:5173** y entra con `demo` / `Demo1234!`.
 | --- | --- | --- |
 | Frontend | http://localhost:5173 | Interfaz web (React + Nginx) |
 | API | http://localhost:5173/api/health | Backend (Node + Express + Prisma), a través de Nginx |
-| Blockchain | http://localhost:8545 | Nodo Hardhat con el contrato desplegado solo |
+| Blockchain | http://localhost:8545 | Nodo local Anvil (Foundry) con el contrato desplegado solo y estado persistente |
 | IPFS | http://localhost:5001 (API) / http://localhost:8081 (gateway) | Nodo Kubo con los archivos cifrados |
 | PostgreSQL | solo red interna | Usuarios, documentos y versiones |
 
 Los puertos se pueden cambiar con un `.env` (`FRONTEND_PORT`, `HARDHAT_PORT`, `IPFS_GATEWAY_PORT`, etc.) si ya están ocupados. El backend no se expone al host: se usa a través del frontend.
 
-El contrato `DocumentRegistry` se despliega automáticamente al arrancar Hardhat y el backend lee la dirección real del despliegue: no hay que copiarla a mano en ningún `.env`. El frontend también la recibe del backend al iniciar sesión.
+El contrato `DocumentRegistry` se despliega la primera vez y después se conserva: el nodo guarda su estado en el volumen `hardhat-data` y el backend lee la dirección real del despliegue. No hay que copiarla a mano en ningún `.env`. El frontend también la recibe del backend al iniciar sesión.
 
 ## Recorrido de 2 minutos
 
@@ -68,17 +68,29 @@ La demo ya trae un usuario y un acta con dos versiones registradas, para que se 
 
 La wallet de la demo es una cuenta desbloqueada del nodo Hardhat (la #1). Sus claves son públicas y solo existen en tu máquina.
 
-## Parar, borrar datos y volver a empezar
+## Parar, reanudar y borrar
+
+La base de datos **y la cadena** se guardan en volúmenes de Docker, así que se puede parar y volver a arrancar sin perder nada:
 
 ```bash
-# Parar los contenedores (conserva los datos)
+# Parar los contenedores (conserva la BD, la cadena y IPFS)
 docker compose down
 
-# Parar y borrar TODO: base de datos, cadena, IPFS y despliegues
+# Volver a arrancar donde lo dejaste: los documentos siguen en la lista y verifican
+docker compose up -d
+
+# Reiniciar solo el nodo de la cadena (el estado se conserva)
+docker compose restart hardhat
+
+# Parar y BORRAR TODO: base de datos, cadena, IPFS y despliegues
 docker compose down -v
 ```
 
-La cadena de Hardhat vive en memoria: cada vez que se reinicia el nodo, la cadena vuelve a cero. El seed detecta esa situación y vuelve a crear el acta demo, pero si quieres un estado totalmente limpio usa `docker compose down -v`. Los ficheros `demo/acta-reunion-*.txt` se generan de nuevo en cada arranque.
+El nodo es **Anvil** con el estado volcado a `hardhat-data` cada pocos segundos y al parar. Al arrancar, si el contrato ya existe en ese estado **no se redespliega**; si el volumen de la cadena se borró pero el despliegue no, se vuelve a desplegar en la misma dirección. Solo `docker compose down -v` deja el entorno como recién descargado. Los ficheros `demo/acta-reunion-*.txt` se generan de nuevo en cada arranque.
+
+Si al arrancar la base de datos y la cadena no cuadran (por ejemplo, porque se borró solo uno de los volúmenes), el banner de inicio muestra un **aviso de consistencia** con la forma de arreglarlo.
+
+La primera vez tarda más porque se descarga la imagen de Foundry/Anvil y se compila el contrato.
 
 ## Datos de demostración
 
@@ -136,7 +148,7 @@ La copia de este repositorio trae una suite de 108 pruebas: el 11/12/2026 pasaba
 - **`docker compose up` falla al construir.** Comprueba que Docker Desktop está encendido y con conexión a Internet la primera vez (se descargan imágenes y dependencias). Si el error es de puertos, mira el punto siguiente.
 - **`port is already allocated`.** Otro proceso usa 8545, 5001, 8081 o 5173. Crea un `.env` y cambia el puerto correspondiente (`HARDHAT_PORT`, `IPFS_GATEWAY_PORT`, `FRONTEND_PORT`…). PostgreSQL y el backend no se exponen al host, así que no chocan con otros contenedores.
 - **La app carga pero no hay datos demo.** Mira `docker compose logs backend`; si el seed falló, ejecuta `docker compose exec backend node prisma/seed-demo.js`. Si vienes de una ejecución anterior, `docker compose down -v` y vuelve a arrancar.
-- **Reinicié y el historial on-chain ya no cuadra.** El nodo Hardhat no guarda la cadena entre reinicios. Usa `docker compose down -v` y arranca de cero.
+- **La cadena y la BD no cuadran.** Si el banner avisa de inconsistencia, se borró uno de los volúmenes sin el otro. Para empezar de cero sin restos: `docker compose down -v` y arranca otra vez. `down` sin `-v`, en cambio, conserva todo.
 - **«No hay firmante disponible. Conecta tu wallet.»** Con MetaMask, la conexión vive en la pestaña abierta: vuelve a *Ajustes → Wallets → Conectar wallet*. Con la wallet local de Docker no debería ocurrir; si ocurre, recarga la página.
 - **Tras registrarte aparece «Verifica tu correo».** En local `SKIP_EMAIL_VERIFICATION=true`; puedes iniciar sesión directamente. No hay servidor SMTP real y los correos solo quedan en el log.
 - **Quiero ver los logs.** `docker compose logs -f backend frontend hardhat ipfs-node`.
@@ -161,4 +173,4 @@ Requirements: Docker Desktop (or Docker Engine + Compose). No Node or MetaMask n
 docker compose up --build
 ```
 
-Open **http://localhost:5173** and log in with `demo` / `Demo1234!`. A sample document with two registered versions is created automatically. Verify `demo/acta-reunion-v1.txt` (authentic) or an altered copy in the *Verify* page. The demo uses a local Hardhat account through an injected wallet, so no browser extension is required. Stop with `docker compose down`; wipe everything with `docker compose down -v`. Run the automated end-to-end check with `docker compose exec backend node prisma/verify-demo.js`.
+Open **http://localhost:5173** and log in with `demo` / `Demo1234!`. A sample document with two registered versions is created automatically. Verify `demo/acta-reunion-v1.txt` (authentic) or an altered copy in the *Verify* page. The demo uses a local account through an injected wallet, so no browser extension is required. The local chain (Anvil) and the database are stored in Docker volumes: `docker compose down` keeps everything and `docker compose up -d` resumes where you left off; `docker compose down -v` wipes everything. Run the automated end-to-end check with `docker compose exec backend node prisma/verify-demo.js`.
