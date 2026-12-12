@@ -47,12 +47,12 @@ Abre **http://localhost:5173** y entra con `demo` / `Demo1234!`.
 | Servicio | Dirección | Para qué |
 | --- | --- | --- |
 | Frontend | http://localhost:5173 | Interfaz web (React + Nginx) |
-| API | http://localhost:3000/api/health | Backend (Node + Express + Prisma) |
+| API | http://localhost:5173/api/health | Backend (Node + Express + Prisma), a través de Nginx |
 | Blockchain | http://localhost:8545 | Nodo Hardhat con el contrato desplegado solo |
 | IPFS | http://localhost:5001 (API) / http://localhost:8081 (gateway) | Nodo Kubo con los archivos cifrados |
 | PostgreSQL | solo red interna | Usuarios, documentos y versiones |
 
-Los puertos se pueden cambiar con un `.env` (`BACKEND_PORT`, `IPFS_GATEWAY_PORT`, etc.) si ya están ocupados.
+Los puertos se pueden cambiar con un `.env` (`FRONTEND_PORT`, `HARDHAT_PORT`, `IPFS_GATEWAY_PORT`, etc.) si ya están ocupados. El backend no se expone al host: se usa a través del frontend.
 
 El contrato `DocumentRegistry` se despliega automáticamente al arrancar Hardhat y el backend lee la dirección real del despliegue: no hay que copiarla a mano en ningún `.env`. El frontend también la recibe del backend al iniciar sesión.
 
@@ -134,7 +134,7 @@ La copia de este repositorio trae una suite de 108 pruebas: el 11/12/2026 pasaba
 ## Problemas frecuentes
 
 - **`docker compose up` falla al construir.** Comprueba que Docker Desktop está encendido y con conexión a Internet la primera vez (se descargan imágenes y dependencias). Si el error es de puertos, mira el punto siguiente.
-- **`port is already allocated`.** Otro proceso usa 8545, 5001, 8081, 3000 o 5173. Crea un `.env` y cambia el puerto correspondiente (`BACKEND_PORT`, `IPFS_GATEWAY_PORT`, `FRONTEND_PORT`…). PostgreSQL no se expone al host, así que no choca con otros contenedores.
+- **`port is already allocated`.** Otro proceso usa 8545, 5001, 8081 o 5173. Crea un `.env` y cambia el puerto correspondiente (`HARDHAT_PORT`, `IPFS_GATEWAY_PORT`, `FRONTEND_PORT`…). PostgreSQL y el backend no se exponen al host, así que no chocan con otros contenedores.
 - **La app carga pero no hay datos demo.** Mira `docker compose logs backend`; si el seed falló, ejecuta `docker compose exec backend node prisma/seed-demo.js`. Si vienes de una ejecución anterior, `docker compose down -v` y vuelve a arrancar.
 - **Reinicié y el historial on-chain ya no cuadra.** El nodo Hardhat no guarda la cadena entre reinicios. Usa `docker compose down -v` y arranca de cero.
 - **«No hay firmante disponible. Conecta tu wallet.»** Con MetaMask, la conexión vive en la pestaña abierta: vuelve a *Ajustes → Wallets → Conectar wallet*. Con la wallet local de Docker no debería ocurrir; si ocurre, recarga la página.

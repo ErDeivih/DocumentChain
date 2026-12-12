@@ -111,8 +111,6 @@ services:
       - GENERAL_RATE_LIMIT_MAX=${GENERAL_RATE_LIMIT_MAX:-2000}
       - PREPARE_RATE_LIMIT_MAX=${PREPARE_RATE_LIMIT_MAX:-100}
       - CONFIRM_RATE_LIMIT_MAX=${CONFIRM_RATE_LIMIT_MAX:-150}
-    ports:
-      - "${BACKEND_PORT:-3000}:3000"
     volumes:
       - backend-logs:/app/logs
       - backend-shared:/app/shared
