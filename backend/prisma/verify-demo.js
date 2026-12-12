@@ -16,8 +16,12 @@
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { ethers } = require('ethers');
+const { PrismaClient } = require('@prisma/client');
 const lib = require('./demo-lib');
+
+const prisma = new PrismaClient();
 
 const API_URL = (process.env.API_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
 const RPC_URL = process.env.BLOCKCHAIN_RPC_URL || 'http://hardhat:8545';
@@ -120,6 +124,40 @@ async function main() {
   const alteredResult = await verifyFile(altered, 'acta-reunion-v1-alterado.txt');
   check('el fichero alterado no se encuentra', alteredResult.exists === false);
 
+  console.log('\n[3b] La verificación exige el registro en la cadena');
+  // Documento que existe SOLO en la base de datos (sin registro on-chain). Antes
+  // de este arreglo se daba por verificado; ahora debe rechazarse con un motivo.
+  const ghostContent = Buffer.from(`Documento sin registro en cadena ${Date.now()}\n`, 'utf8');
+  const ghostHash = crypto.createHash('sha256').update(ghostContent).digest('hex');
+  const ghostId = crypto.randomUUID();
+  await prisma.document.create({
+    data: {
+      id: ghostId,
+      blockchainId: ethers.id(`ghost-${Date.now()}-${Math.random()}`),
+      name: 'fantasma-solo-bd.txt',
+      mimeType: 'text/plain',
+      size: BigInt(ghostContent.length),
+      contentHash: ghostHash,
+      metadataHash: ghostHash,
+      fileExtension: '.txt',
+      ownerId: loginResponse.user.id,
+      creatorWalletId: walletId,
+      visibility: 'PRIVATE',
+      encryptedSymmetricKey: 'UNENCRYPTED',
+      tags: ['qa'],
+    },
+  });
+  try {
+    const ghostResult = await verifyFile(ghostContent, 'fantasma-solo-bd.txt');
+    check(
+      'un fichero que solo está en BD no se da por verificado',
+      ghostResult.exists === false,
+      ghostResult.reason || 'sin motivo'
+    );
+  } finally {
+    await prisma.document.delete({ where: { id: ghostId } }).catch(() => undefined);
+  }
+
   console.log('\n[4] Recorrido completo: subir documento y nueva versión');
   const provider = new ethers.JsonRpcProvider(RPC_URL, undefined, { polling: false, staticNetwork: true });
   const signer = new ethers.Wallet(WALLET_PRIVATE_KEY, provider);
@@ -219,8 +257,13 @@ async function main() {
   console.log(`\nRESULTADO: ${passed} comprobaciones correctas. Recorrido completo OK.\n`);
 }
 
-main().catch((error) => {
-  console.error('\nRESULTADO: FALLO\n');
-  console.error(error.message || error);
-  process.exitCode = 1;
-});
+main()
+  .then(async () => {
+    await prisma.$disconnect();
+  })
+  .catch(async (error) => {
+    console.error('\nRESULTADO: FALLO\n');
+    console.error(error.message || error);
+    await prisma.$disconnect().catch(() => undefined);
+    process.exitCode = 1;
+  });

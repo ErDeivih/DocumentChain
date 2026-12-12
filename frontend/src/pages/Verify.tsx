@@ -334,7 +334,7 @@ export const Verify: React.FC = () => {
                     Documento No Encontrado
                   </h2>
                   <p className="text-muted-foreground">
-                    Este documento no existe en los registros de la blockchain
+                    {result.reason || 'Este documento no existe en los registros de la blockchain'}
                   </p>
                 </>
               )}

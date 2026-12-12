@@ -56,5 +56,9 @@ else
   echo "[entrypoint] SEED_DEMO=false: se omite el seed de demostración."
 fi
 
+# Comprobación BD <-> cadena al arrancar: deja un aviso en /app/shared si no casan.
+echo "[entrypoint] Comprobando que la base de datos y la cadena coinciden..."
+node prisma/check-consistency.js || echo "[entrypoint] Aviso: la comprobación de cadena no terminó correctamente."
+
 echo "[entrypoint] Iniciando aplicación..."
 exec node dist/index.js
