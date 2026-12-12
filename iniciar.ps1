@@ -32,11 +32,12 @@ if ($LASTEXITCODE -ne 0) {
     Fail "Docker Compose ha fallado. Revisa los mensajes de arriba."
 }
 
+$frontendPort = if ($env:FRONTEND_PORT) { $env:FRONTEND_PORT } else { '5173' }
 Write-Host "Esperando a que la aplicacion este lista..."
 $ready = $false
 for ($i = 0; $i -lt 180; $i++) {
     try {
-        $response = Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:5173/health" -TimeoutSec 3
+        $response = Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:$frontendPort/health" -TimeoutSec 3
         if ($response.StatusCode -eq 200) { $ready = $true; break }
     } catch {
         Start-Sleep -Seconds 2
@@ -53,7 +54,7 @@ if (-not $ready) {
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Green
 Write-Host " DocumentChain esta listo" -ForegroundColor Green
-Write-Host " Abre en el navegador:  http://localhost:5173"
+Write-Host " Abre en el navegador:  http://localhost:$frontendPort"
 Write-Host " Usuario demo:          demo"
 Write-Host " Contrasena demo:       Demo1234!"
 Write-Host " Ficheros de prueba:    demo\acta-reunion-v1.txt y -v2.txt"

@@ -20,11 +20,12 @@ docker compose version >/dev/null 2>&1 || fail "No se encuentra 'docker compose'
 printf 'Construyendo y arrancando DocumentChain (la primera vez tarda unos minutos)...\n'
 docker compose up --build -d || fail "Docker Compose ha fallado. Revisa los mensajes de arriba."
 
+FRONTEND_PORT="${FRONTEND_PORT:-5173}"
 printf 'Esperando a que la aplicación esté lista...\n'
 i=0
 ready=0
 while [ "$i" -lt 180 ]; do
-  if curl -fsS "http://localhost:5173/health" >/dev/null 2>&1; then
+  if curl -fsS "http://localhost:${FRONTEND_PORT}/health" >/dev/null 2>&1; then
     ready=1
     break
   fi
@@ -41,7 +42,7 @@ fi
 printf '\n'
 printf '============================================================\n'
 printf ' DocumentChain está listo\n'
-printf ' Abre en el navegador:  http://localhost:5173\n'
+printf ' Abre en el navegador:  http://localhost:%s\n' "$FRONTEND_PORT"
 printf ' Usuario demo:          demo\n'
 printf ' Contraseña demo:       Demo1234!\n'
 printf ' Ficheros de prueba:    demo/acta-reunion-v1.txt y -v2.txt\n'

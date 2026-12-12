@@ -164,6 +164,8 @@ services:
     image: alpine:3.20
     container_name: documentchain-banner
     restart: "no"
+    environment:
+      - FRONTEND_PORT=${FRONTEND_PORT:-5173}
     networks:
       - documentchain
     depends_on:
@@ -175,7 +177,7 @@ services:
       - |
         printf '\n\033[1;32m============================================================\033[0m\n'
         printf '\033[1;32m DocumentChain está listo\033[0m\n'
-        printf ' Abre en el navegador:  http://localhost:5173\n'
+        printf ' Abre en el navegador:  http://localhost:%s\n' "$$FRONTEND_PORT"
         printf ' Usuario demo:          demo\n'
         printf ' Contraseña demo:       Demo1234!\n'
         printf ' Ficheros de prueba:    demo/acta-reunion-v1.txt y -v2.txt\n'
