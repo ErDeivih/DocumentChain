@@ -1,105 +1,127 @@
 # DocumentChain
 
-Plataforma web para guardar documentos cifrados, conservar el historial de sus versiones y permisos, y poder comprobar después que un archivo no ha cambiado. El contenido se cifra en el navegador y vive fuera de la cadena (IPFS); la cadena (Ethereum, en red local) solo guarda hashes, versiones, firmas, permisos y eventos.
+Plataforma web para guardar documentos cifrados, conservar el historial de sus versiones y permisos, y comprobar después que un archivo no ha cambiado. El contenido se cifra en el navegador y vive fuera de la cadena (IPFS); la cadena (Ethereum, en red local) solo guarda hashes, versiones, firmas, permisos y eventos.
 
-## Contexto: es un TFG
+Es el Trabajo de Fin de Grado de David Pérez Velasco (Grado en Ingeniería Informática, Universidad de Salamanca, julio de 2026). Es un **prototipo académico**: se ha validado en una red local, el contrato no ha pasado una auditoría y no hay despliegue público. Sirve para estudiar y probar el flujo, no para guardar documentos reales.
 
-Es el Trabajo de Fin de Grado de David Pérez Velasco, del Grado en Ingeniería Informática de la Universidad de Salamanca (memoria de julio de 2026). Es un **prototipo académico**: se ha validado en una red local de Hardhat, el contrato no ha pasado una auditoría y no hay despliegue público. Sirve para estudiar y probar el flujo, no para guardar documentos reales.
+## Arranque en un comando
 
-## Arquitectura en cinco líneas
-
-1. **Navegador** (React, TypeScript, Vite): cifra el archivo con AES-256-GCM y protege su clave con RSA-OAEP-4096 (Web Crypto API) antes de enviar nada.
-2. **Backend** (Node, Express, Prisma): autentica con JWT y Argon2id y coordina cada operación con el patrón *prepare/confirm*: prepara el registro, la persona firma con su wallet y entonces se confirma.
-3. **PostgreSQL**: estado operativo (usuarios, documentos, versiones, notificaciones).
-4. **IPFS**: guarda el archivo ya cifrado, direccionado por su CID (nodo propio o servicio Pinata).
-5. **Contrato `DocumentRegistry.sol`** (Solidity, OpenZeppelin, Hardhat): registra documentos, versiones, firmas ECDSA, permisos y transferencias, y emite un evento por operación.
-
-## Requisitos
-
-- Docker Desktop (PostgreSQL, la cadena local y el nodo IPFS).
-- Node.js 20 o superior (probado con Node 24) y npm.
-- Un navegador con una wallet compatible con MetaMask, apuntando a la red local (`http://127.0.0.1:8545`, id de cadena `31337`) y con una de las cuentas de prueba que imprime Hardhat al arrancar (`docker logs documentchain-hardhat`). **Esas claves son públicas: no las uses nunca en una red real.**
-- Git.
-
-## Arranque
-
-Esta es la ruta con la que se tomaron las capturas de abajo (11/12/2026). `docker compose up -d --build` de una sola vez **no funciona hoy**: mira «Problemas comunes».
+Requisito: **Docker Desktop** (Windows/macOS) o Docker Engine + Compose (Linux). No hace falta Node ni MetaMask para la demo.
 
 ```bash
-git clone https://github.com/ErDeivih/DocumentChain.git
-cd DocumentChain
-
-# 1. Base de datos y cadena local (Hardhat despliega el contrato al arrancar)
-docker compose up -d postgres hardhat
-
-# 2. Nodo IPFS propio (el compose apunta a Pinata por defecto, que pide cuenta)
-docker run -d --name documentchain-ipfs -p 127.0.0.1:5001:5001 ipfs/kubo:latest
-
-# 3. Backend (puerto 3000)
-cd backend
-cp .env.example .env
-#   Edita .env y deja estas dos líneas (la primera está vacía en el ejemplo):
-#   CONTRACT_DOCUMENT_REGISTRY="0x5FbDB2315678afecb367f032d93F642f64180aa3"
-#   SKIP_EMAIL_VERIFICATION=true
-npm ci
-npx prisma generate
-npx prisma db push
-npm run build
-node dist/index.js
-
-# 4. Frontend (otra terminal, desde la raíz del repo; puerto 5173, /api va por proxy al backend)
-cd frontend
-npm ci
-npm run dev
+docker compose up --build
 ```
 
-Abre `http://127.0.0.1:5173/`. Comprobación rápida del backend: `http://localhost:3000/api/health`.
+La primera vez tarda unos minutos (compila el contrato, instala dependencias y construye las imágenes). Cuando termine, verás un aviso como este:
 
-| Servicio | Dirección |
-| --- | --- |
-| Frontend | `http://127.0.0.1:5173` |
-| API | `http://localhost:3000/api/health` |
-| Cadena local (Hardhat) | `http://127.0.0.1:8545` |
-| IPFS (API) | `http://127.0.0.1:5001` |
-| PostgreSQL | `127.0.0.1:5433` (usuario, clave y base `documentchain`) |
+```
+============================================================
+ DocumentChain está listo
+ Abre en el navegador:  http://localhost:5173
+ Usuario demo:          demo
+ Contraseña demo:       Demo1234!
+ Ficheros de prueba:    demo/acta-reunion-v1.txt y -v2.txt
+============================================================
+```
 
-Para parar todo: `Ctrl+C` en backend y frontend, `docker rm -f documentchain-ipfs` y `docker compose down -v`.
+En Windows también puedes usar el lanzador, que comprueba que Docker está encendido y espera a que la app responda:
 
-## Usuarios de prueba
+```powershell
+.\iniciar.cmd
+# o, si tu política de PowerShell lo permite:
+.\iniciar.ps1
+```
 
-**No hay.** La base de datos empieza vacía (el repositorio no incluye semilla): crea tu cuenta desde la pantalla de registro. Con `SKIP_EMAIL_VERIFICATION=true` no hace falta ningún correo. Si quieres repetir el recorrido de abajo, crea un segundo usuario para compartir con él.
+Si Windows bloquea el `.ps1` por la política de ejecución, `iniciar.cmd` lo lanza con `-ExecutionPolicy Bypass`.
 
-## Recorrido de cinco pasos
+En Linux/macOS:
 
-Todas las capturas son de este recorrido en local, con Hardhat, IPFS y PostgreSQL en Docker.
+```bash
+./iniciar.sh
+```
 
-**1. Crea la cuenta y vincula una wallet.** Al registrarte se muestra **una sola vez** la clave de recuperación (sin ella, los documentos cifrados no se pueden recuperar si olvidas la contraseña). Después, en *Ajustes → Wallets → Conectar wallet*, firma el reto para demostrar que controlas la dirección.
+Abre **http://localhost:5173** y entra con `demo` / `Demo1234!`.
 
-![Clave de recuperación tras el registro](docs/capturas/01-registro-clave-recuperacion.png)
-![Wallet vinculada](docs/capturas/02-wallet-vinculada.png)
+### Qué levanta
 
-**2. Sube un documento.** *Mis documentos → Subir documento*. El archivo se cifra en el navegador, se guarda cifrado en IPFS y la wallet firma la transacción que registra su hash en la cadena.
+| Servicio | Dirección | Para qué |
+| --- | --- | --- |
+| Frontend | http://localhost:5173 | Interfaz web (React + Nginx) |
+| API | http://localhost:3000/api/health | Backend (Node + Express + Prisma) |
+| Blockchain | http://localhost:8545 | Nodo Hardhat con el contrato desplegado solo |
+| IPFS | http://localhost:5001 (API) / http://localhost:8081 (gateway) | Nodo Kubo con los archivos cifrados |
+| PostgreSQL | solo red interna | Usuarios, documentos y versiones |
 
-![Subir un documento](docs/capturas/03-subir-documento.png)
-![Firma en la wallet](docs/capturas/04-firma-en-wallet.png)
-![Mis documentos](docs/capturas/05-mis-documentos.png)
+Los puertos se pueden cambiar con un `.env` (`BACKEND_PORT`, `IPFS_GATEWAY_PORT`, etc.) si ya están ocupados.
 
-**3. Sube una nueva versión.** En la ficha del documento, pestaña *Versiones → Subir nueva versión*. Debe tener el mismo nombre base y el mismo tipo de archivo; la versión anterior no se pierde.
+El contrato `DocumentRegistry` se despliega automáticamente al arrancar Hardhat y el backend lee la dirección real del despliegue: no hay que copiarla a mano en ningún `.env`. El frontend también la recibe del backend al iniciar sesión.
 
-![Versiones](docs/capturas/06-versiones.png)
+## Recorrido de 2 minutos
 
-**4. Comparte y revoca.** *Compartir*: elige usuario y permiso (lectura o escritura) e indica tu contraseña; la clave del documento se vuelve a cifrar para esa persona y el permiso queda en la cadena. El botón rojo de la lista de compartidos lo revoca con otra transacción.
+La demo ya trae un usuario y un acta con dos versiones registradas, para que se vea el historial nada más entrar.
 
-![Compartir](docs/capturas/07-compartir.png)
-![Permiso revocado](docs/capturas/11-permiso-revocado.png)
+1. **Entra** en http://localhost:5173 con `demo` / `Demo1234!`. En *Mis documentos* verás **Acta de reunión (demo).txt**.
+2. **Historial y versiones.** Abre el acta y mira la pestaña *Versiones*: v2 es la operativa y v1 sigue disponible. En *Historial* cada versión muestra el hash de su transacción en la cadena.
+3. **Verifica un documento auténtico.** Ve a *Verificar* (también está en `/verify`, sin necesidad de iniciar sesión) y sube `demo/acta-reunion-v1.txt`. Debe decir que el documento está verificado, con su propietario, versión y CID.
+4. **Verifica uno alterado.** Copia ese mismo fichero, añade cualquier texto al final y súbelo. Debe decir que no se encuentra: un solo byte de diferencia cambia el hash.
+5. **Sube un documento y una nueva versión.** Con la sesión de demo, *Mis documentos → Subir documento*, elige un `.txt` o `.pdf` pequeño. Después abre ese documento y usa *Versiones → Subir nueva versión* con otro archivo del mismo tipo. La wallet local firma sola: no hay que configurar MetaMask.
 
-**5. Comprueba el historial y verifica un archivo.** La pestaña *Historial* muestra cada evento con el hash de su transacción. *Verificar documento → Archivo* compara el hash del archivo con lo registrado: el original se reconoce y una copia con un solo byte cambiado, no.
+La wallet de la demo es una cuenta desbloqueada del nodo Hardhat (la #1). Sus claves son públicas y solo existen en tu máquina.
 
-![Historial con las transacciones](docs/capturas/08-historial-cadena.png)
-![Verificación correcta](docs/capturas/09-verificar-ok.png)
-![Verificación de un archivo alterado](docs/capturas/10-verificar-alterado.png)
+## Parar, borrar datos y volver a empezar
 
-## Pruebas del contrato
+```bash
+# Parar los contenedores (conserva los datos)
+docker compose down
+
+# Parar y borrar TODO: base de datos, cadena, IPFS y despliegues
+docker compose down -v
+```
+
+La cadena de Hardhat vive en memoria: cada vez que se reinicia el nodo, la cadena vuelve a cero. El seed detecta esa situación y vuelve a crear el acta demo, pero si quieres un estado totalmente limpio usa `docker compose down -v`. Los ficheros `demo/acta-reunion-*.txt` se generan de nuevo en cada arranque.
+
+## Datos de demostración
+
+Se crean solos si `SEED_DEMO=true` (valor por defecto). Para arrancar con la base vacía:
+
+```bash
+SEED_DEMO=false docker compose up --build
+# En PowerShell:
+$env:SEED_DEMO="false"; docker compose up --build
+```
+
+También puedes lanzar el seed a mano sobre un entorno ya arrancado:
+
+```bash
+docker compose exec backend node prisma/seed-demo.js
+```
+
+Usuario: `demo` — Contraseña: `Demo1234!`. Puedes cambiarlos en un `.env` a partir de `.env.example` antes del primer arranque.
+
+## Sin MetaMask (wallet local de demo)
+
+En la imagen de Docker, el frontend se compila con `VITE_LOCAL_WALLET=true`. Si el navegador no tiene ninguna wallet instalada, la app inyecta un proveedor EIP-1193 que reenvía las peticiones al nodo Hardhat y firma con su cuenta desbloqueada. Al iniciar sesión, esa wallet se conecta sola, así que subir documentos, crear versiones y compartir funciona sin instalar nada.
+
+### Usar MetaMask (opcional)
+
+Si prefieres la wallet real, arranca con `VITE_LOCAL_WALLET=false` y:
+
+1. Instala MetaMask y añade la red: RPC `http://127.0.0.1:8545`, chain ID `31337`, moneda `ETH`.
+2. Importa una cuenta de prueba del nodo (por ejemplo, la cuenta #1):
+   `0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d`.
+3. En *Ajustes → Wallets → Conectar wallet*, firma el reto. La cuenta demo ya está guardada; si usas otra cuenta, añádela.
+
+**Esas claves son públicas: no las uses nunca en una red real.**
+
+## Pruebas
+
+Prueba automática del recorrido completo contra la instancia Docker (login, historial, verificación auténtica y alterada, subida de documento y de una segunda versión):
+
+```bash
+docker compose exec backend node prisma/verify-demo.js
+```
+
+Pruebas del contrato:
 
 ```bash
 cd smart-contracts
@@ -107,16 +129,17 @@ npm ci
 npx hardhat test
 ```
 
-La copia de este repositorio trae una suite de 108 pruebas: el 11/12/2026 pasaban 106 y fallaban 2 (archivar o desarchivar un documento que ya estaba en ese estado: el test espera que no haga nada y el contrato revierte). La memoria cita 127 pruebas con el 100 % de líneas, 100 % de funciones y 91,27 % de ramas; esa suite no está en este repositorio.
+La copia de este repositorio trae una suite de 108 pruebas: el 11/12/2026 pasaban 106 y fallaban 2 (archivar o desarchivar un documento que ya estaba en ese estado: el test espera un que no haga nada y el contrato revierte). La memoria cita 127 pruebas con el 100 % de líneas; esa suite no está en este repositorio.
 
-## Problemas comunes
+## Problemas frecuentes
 
-- **`docker compose up -d --build` falla.** En un clon limpio, `Dockerfile.backend.v2` copia `backend/scripts` (no está en el repositorio) y el Prisma Client generado en tu máquina (`backend/node_modules/.prisma`); además el compose usa Pinata como IPFS. Por eso el arranque de arriba usa Docker solo para PostgreSQL, la cadena y IPFS, y Node para backend y frontend.
-- **`port is already allocated` en el 5433.** Otra cosa usa ese puerto. Cambia `127.0.0.1:5433:5432` en `docker-compose.yml` y el puerto de `DATABASE_URL` en `backend/.env`.
-- **«No hay firmante disponible. Conecta tu wallet.»** La conexión con la wallet vive en la pestaña abierta: tras recargar la página hay que volver a *Ajustes → Wallets → Conectar wallet* y moverse con los enlaces de la propia aplicación.
-- **Tras el registro aparece «Verifica tu correo».** Con `SKIP_EMAIL_VERIFICATION=true` en `backend/.env` puedes ignorarlo e iniciar sesión directamente; sin esa línea, no podrás entrar. Sin servidor SMTP real los correos fallan y solo quedan en el log del backend.
-- **Los documentos dejan de aparecer o fallan al verificar tras reiniciar la cadena.** El nodo de Hardhat no conserva el estado al reiniciarse y vuelve a desplegar el contrato, pero la base de datos recuerda lo anterior. Empieza de cero con `docker compose down -v` y vuelve a ejecutar `npx prisma db push`.
-- **Falla la subida de una nueva versión, la revocación o la verificación por archivo.** Eran tres fallos del código original (la clave AES se importaba como no extraíble, el validador de `userId` solo admitía CUID y los usuarios se crean con UUID, y la búsqueda por archivo añadía `0x` a un hash guardado sin prefijo). Están corregidos en los dos commits previos a este README, en la rama `readme-portfolio`.
+- **`docker compose up` falla al construir.** Comprueba que Docker Desktop está encendido y con conexión a Internet la primera vez (se descargan imágenes y dependencias). Si el error es de puertos, mira el punto siguiente.
+- **`port is already allocated`.** Otro proceso usa 8545, 5001, 8081, 3000 o 5173. Crea un `.env` y cambia el puerto correspondiente (`BACKEND_PORT`, `IPFS_GATEWAY_PORT`, `FRONTEND_PORT`…). PostgreSQL no se expone al host, así que no choca con otros contenedores.
+- **La app carga pero no hay datos demo.** Mira `docker compose logs backend`; si el seed falló, ejecuta `docker compose exec backend node prisma/seed-demo.js`. Si vienes de una ejecución anterior, `docker compose down -v` y vuelve a arrancar.
+- **Reinicié y el historial on-chain ya no cuadra.** El nodo Hardhat no guarda la cadena entre reinicios. Usa `docker compose down -v` y arranca de cero.
+- **«No hay firmante disponible. Conecta tu wallet.»** Con MetaMask, la conexión vive en la pestaña abierta: vuelve a *Ajustes → Wallets → Conectar wallet*. Con la wallet local de Docker no debería ocurrir; si ocurre, recarga la página.
+- **Tras registrarte aparece «Verifica tu correo».** En local `SKIP_EMAIL_VERIFICATION=true`; puedes iniciar sesión directamente. No hay servidor SMTP real y los correos solo quedan en el log.
+- **Quiero ver los logs.** `docker compose logs -f backend frontend hardhat ipfs-node`.
 
 ## Limitaciones
 
@@ -127,3 +150,15 @@ La copia de este repositorio trae una suite de 108 pruebas: el 11/12/2026 pasaba
 - La seguridad depende de que cada persona custodie su wallet y su clave de recuperación.
 - La firma es criptográfica; no es una firma electrónica cualificada (eIDAS).
 - Sin firma colectiva, sin aplicación móvil y sin despliegue público.
+
+## English (short version)
+
+DocumentChain is a web app to store encrypted documents, keep a verifiable version history and check later that a file has not changed. Files are encrypted in the browser and stored on IPFS; the local Ethereum chain only stores hashes, versions, signatures, permissions and events. It is an academic prototype (BSc thesis) and has not been audited.
+
+Requirements: Docker Desktop (or Docker Engine + Compose). No Node or MetaMask needed for the demo.
+
+```bash
+docker compose up --build
+```
+
+Open **http://localhost:5173** and log in with `demo` / `Demo1234!`. A sample document with two registered versions is created automatically. Verify `demo/acta-reunion-v1.txt` (authentic) or an altered copy in the *Verify* page. The demo uses a local Hardhat account through an injected wallet, so no browser extension is required. Stop with `docker compose down`; wipe everything with `docker compose down -v`. Run the automated end-to-end check with `docker compose exec backend node prisma/verify-demo.js`.
