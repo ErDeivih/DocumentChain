@@ -162,6 +162,7 @@ La copia de este repositorio trae una suite de 108 pruebas: el 11/12/2026 pasaba
 - La seguridad depende de que cada persona custodie su wallet y su clave de recuperación.
 - La firma es criptográfica; no es una firma electrónica cualificada (eIDAS).
 - Sin firma colectiva, sin aplicación móvil y sin despliegue público.
+- Es una demo para tu propio equipo: los puertos solo escuchan en `127.0.0.1` y trae secretos de desarrollo (`JWT_SECRET`, `JWT_REFRESH_SECRET`, `ADMIN_REGISTRATION_SECRET`) y cuentas de prueba públicas de Hardhat. No expongas estos puertos fuera de tu equipo; si lo haces, pon secretos propios en `.env`.
 
 ## English (short version)
 
