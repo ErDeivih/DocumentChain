@@ -6,6 +6,14 @@
 $ErrorActionPreference = 'Continue'
 Set-Location -LiteralPath $PSScriptRoot
 
+# FRONTEND_PORT puede venir de un .env (lo que lee docker compose), no solo del entorno.
+if (-not $env:FRONTEND_PORT -and (Test-Path -LiteralPath '.env')) {
+    $portLine = Get-Content -LiteralPath '.env' | Where-Object { $_ -match '^\s*FRONTEND_PORT\s*=' } | Select-Object -First 1
+    if ($portLine) {
+        $env:FRONTEND_PORT = ($portLine -split '=', 2)[1].Trim()
+    }
+}
+
 function Fail($message) {
     Write-Host ""
     Write-Host "ERROR: $message" -ForegroundColor Red

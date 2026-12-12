@@ -149,11 +149,13 @@ async function main() {
   });
   check('prepare de documento devuelve docId e ipfsCid', Boolean(prepared.docId && prepared.ipfsCid));
 
+  const nonceCreate = await lib.waitForNonce(RPC_URL, signer.address, 0);
   const txCreate = await registry.createDocument(
     prepared.docId,
     prepared.ipfsCid,
     prepared.encryptedKeyHash,
-    prepared.contentHash
+    prepared.contentHash,
+    { nonce: nonceCreate }
   );
   const receiptCreate = await txCreate.wait();
   check('transacción createDocument confirmada', receiptCreate.status === 1, txCreate.hash);
@@ -182,11 +184,13 @@ async function main() {
   });
   check('prepare de versión devuelve versionId e ipfsCid', Boolean(preparedVersion.versionId && preparedVersion.ipfsCid));
 
+  const nonceVersion = await lib.waitForNonce(RPC_URL, signer.address, nonceCreate + 1);
   const txVersion = await registry.createVersion(
     prepared.docId,
     preparedVersion.ipfsCid,
     preparedVersion.encryptedKeyHash,
-    preparedVersion.contentHash
+    preparedVersion.contentHash,
+    { nonce: nonceVersion }
   );
   const receiptVersion = await txVersion.wait();
   check('transacción createVersion confirmada', receiptVersion.status === 1, txVersion.hash);

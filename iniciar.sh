@@ -20,6 +20,12 @@ docker compose version >/dev/null 2>&1 || fail "No se encuentra 'docker compose'
 printf 'Construyendo y arrancando DocumentChain (la primera vez tarda unos minutos)...\n'
 docker compose up --build -d || fail "Docker Compose ha fallado. Revisa los mensajes de arriba."
 
+# FRONTEND_PORT puede venir de un .env (lo que lee docker compose), no solo del entorno.
+if [ -z "${FRONTEND_PORT:-}" ] && [ -f .env ]; then
+  FRONTEND_PORT="$(grep -E '^[[:space:]]*FRONTEND_PORT[[:space:]]*=' .env | head -n 1 | cut -d= -f2 | tr -d ' \r')"
+  export FRONTEND_PORT
+fi
+
 FRONTEND_PORT="${FRONTEND_PORT:-5173}"
 printf 'Esperando a que la aplicación esté lista...\n'
 i=0

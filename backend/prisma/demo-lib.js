@@ -177,6 +177,36 @@ function buildDemoFiles() {
   return { v1, v2 };
 }
 
+// Nonce leído por HTTP directo, sin la caché del provider de ethers: tras
+// confirmar una transacción, getTransactionCount puede devolver el valor
+// anterior y la siguiente transacción reutiliza el nonce (NONCE_EXPIRED).
+async function fetchNonce(rpcUrl, address) {
+  const response = await fetch(rpcUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'eth_getTransactionCount',
+      params: [address, 'latest'],
+    }),
+  });
+  const payload = await response.json();
+  if (payload.error || typeof payload.result !== 'string') {
+    throw new Error(`No se pudo leer el nonce: ${payload.error?.message || 'respuesta RPC inválida'}`);
+  }
+  return parseInt(payload.result, 16);
+}
+
+async function waitForNonce(rpcUrl, address, minNonce) {
+  let nonce = await fetchNonce(rpcUrl, address);
+  for (let attempt = 0; attempt < 40 && nonce < minNonce; attempt++) {
+    await sleep(250);
+    nonce = await fetchNonce(rpcUrl, address);
+  }
+  return nonce;
+}
+
 module.exports = {
   sha256,
   generateRsaKeyPair,
@@ -187,4 +217,6 @@ module.exports = {
   waitForContract,
   buildDemoFiles,
   sleep,
+  fetchNonce,
+  waitForNonce,
 };

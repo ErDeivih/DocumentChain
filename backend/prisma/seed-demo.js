@@ -159,20 +159,24 @@ async function main() {
   const encryptedKeyHashV2 = ethers.id(encryptionV2.encryptedSymmetricKey);
 
   console.log('[seed-demo] Registrando documento y versión 1 en la cadena...');
+  const nonce1 = await lib.waitForNonce(RPC_URL, walletSigner.address, 0);
   const tx1 = await registry.createDocument(
     docId,
     cid1,
     encryptedKeyHashV1,
-    `0x${encryptionV1.contentHash}`
+    `0x${encryptionV1.contentHash}`,
+    { nonce: nonce1 }
   );
   const receipt1 = await tx1.wait();
 
   console.log('[seed-demo] Registrando versión 2 en la cadena...');
+  const nonce2 = await lib.waitForNonce(RPC_URL, walletSigner.address, nonce1 + 1);
   const tx2 = await registry.createVersion(
     docId,
     cid2,
     encryptedKeyHashV2,
-    `0x${encryptionV2.contentHash}`
+    `0x${encryptionV2.contentHash}`,
+    { nonce: nonce2 }
   );
   const receipt2 = await tx2.wait();
 

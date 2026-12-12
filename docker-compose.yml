@@ -12,7 +12,6 @@
 services:
   postgres:
     image: postgres:16
-    container_name: documentchain-postgres
     restart: unless-stopped
     environment:
       - POSTGRES_USER=documentchain
@@ -32,10 +31,9 @@ services:
     build:
       context: ./build/hardhat
       dockerfile: Dockerfile.hardhat
-    container_name: documentchain-hardhat
     restart: unless-stopped
     ports:
-      - "${HARDHAT_PORT:-8545}:8545"
+      - "127.0.0.1:${HARDHAT_PORT:-8545}:8545"
     environment:
       - HARDHAT_NETWORK=hardhat
     volumes:
@@ -55,11 +53,10 @@ services:
 
   ipfs-node:
     image: ipfs/kubo:v0.30.0
-    container_name: documentchain-ipfs
     restart: unless-stopped
     ports:
-      - "${IPFS_API_PORT:-5001}:5001"
-      - "${IPFS_GATEWAY_PORT:-8081}:8080"
+      - "127.0.0.1:${IPFS_API_PORT:-5001}:5001"
+      - "127.0.0.1:${IPFS_GATEWAY_PORT:-8081}:8080"
     volumes:
       - ipfs-data:/data/ipfs
       - ipfs-staging:/export
@@ -76,7 +73,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.backend.v2
-    container_name: documentchain-backend
     restart: unless-stopped
     environment:
       - NODE_ENV=production
@@ -139,14 +135,13 @@ services:
       args:
         VITE_API_URL: /api
         VITE_CHAIN_ID: 31337
-        VITE_BLOCKCHAIN_RPC_URL: http://localhost:8545
+        VITE_BLOCKCHAIN_RPC_URL: http://localhost:${HARDHAT_PORT:-8545}
         VITE_CONTRACT_REGISTRY: ${CONTRACT_DOCUMENT_REGISTRY:-0x5FbDB2315678afecb367f032d93F642f64180aa3}
         VITE_LOCAL_WALLET: ${VITE_LOCAL_WALLET:-true}
         VITE_LOCAL_WALLET_INDEX: ${VITE_LOCAL_WALLET_INDEX:-1}
-    container_name: documentchain-frontend
     restart: unless-stopped
     ports:
-      - "${FRONTEND_PORT:-5173}:80"
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:80"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
       interval: 15s
@@ -162,7 +157,6 @@ services:
   # Imprime la URL y las credenciales cuando todo está listo. Se apaga solo.
   banner:
     image: alpine:3.20
-    container_name: documentchain-banner
     restart: "no"
     environment:
       - FRONTEND_PORT=${FRONTEND_PORT:-5173}
