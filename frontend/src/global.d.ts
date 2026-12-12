@@ -6,6 +6,8 @@ declare global {
       on?: (event: string, callback: (...args: any[]) => void) => void;
       removeListener?: (event: string, callback: (...args: any[]) => void) => void;
       isMetaMask?: boolean;
+      /** Marca el proveedor inyectado por DocumentChain para la demo local. */
+      isDocumentChainLocalWallet?: boolean;
     };
   }
 }

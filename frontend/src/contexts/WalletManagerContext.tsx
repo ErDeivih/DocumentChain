@@ -150,6 +150,9 @@ export function WalletManagerProvider({ children }: { children: ReactNode }) {
   const userRef = useRef(user);
   userRef.current = user;
 
+  /** Evita reintentos en bucle si la conexión automática de la wallet local falla. */
+  const localWalletAutoConnectAttempted = useRef(false);
+
   /**
    * Sincroniza el listado de wallets guardadas con la sesión del usuario.
    *
@@ -291,6 +294,24 @@ export function WalletManagerProvider({ children }: { children: ReactNode }) {
       setIsConnecting(false);
     }
   }, []);
+
+  /**
+   * En el entorno Docker de demostración, la wallet local (cuenta desbloqueada
+   * del nodo Hardhat) se conecta sola para que el recorrido funcione sin pasos
+   * manuales. Solo actúa cuando el proveedor se ha inyectado y hay una wallet
+   * guardada. Con MetaMask real no cambia nada.
+   */
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    if (!window.ethereum?.isDocumentChainLocalWallet) return;
+    if (savedWallets.length === 0 || connectedWallet || isConnecting) return;
+    if (localWalletAutoConnectAttempted.current) return;
+
+    localWalletAutoConnectAttempted.current = true;
+    connectWallet('metamask').catch(() => {
+      // Silencioso: el usuario puede conectar la wallet a mano desde Ajustes.
+    });
+  }, [isAuthenticated, savedWallets.length, connectedWallet, isConnecting, connectWallet]);
 
   /**
    * Desconecta la wallet activa del proveedor blockchain y limpia el estado local.
