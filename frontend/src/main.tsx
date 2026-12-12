@@ -8,7 +8,11 @@ import { ActiveWalletProvider } from './contexts/ActiveWalletContext';
 import { ToastProvider } from './components/ui/Toast';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import App from './App';
+import { installLocalWallet } from './lib/blockchain/localWallet';
 import './index.css';
+
+// En Docker, activa la wallet local de demo si no hay MetaMask instalada.
+installLocalWallet();
 
 /**
  * Cliente de React Query configurado con opciones por defecto para toda la aplicación.

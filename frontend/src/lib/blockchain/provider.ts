@@ -206,6 +206,7 @@ export class BlockchainProvider {
       isTrust?: boolean;
       isTrustWallet?: boolean;
       isTokenPocket?: boolean;
+      isDocumentChainLocalWallet?: boolean;
     } | undefined;
 
     if (ethereum) {
@@ -220,12 +221,22 @@ export class BlockchainProvider {
           isTrust?: boolean;
           isTrustWallet?: boolean;
           isTokenPocket?: boolean;
+          isDocumentChainLocalWallet?: boolean;
         };
 
         let wallet: DetectedWallet | null = null;
 
+        // Wallet local de demostración inyectada por DocumentChain
+        if (p.isDocumentChainLocalWallet) {
+          wallet = {
+            name: 'Wallet local (demo)',
+            type: 'metamask',
+            installed: true,
+            provider: p,
+          };
+        }
         // MetaMask
-        if (p.isMetaMask && !p.isBraveWallet) {
+        else if (p.isMetaMask && !p.isBraveWallet) {
           wallet = {
             name: 'MetaMask',
             type: 'metamask',

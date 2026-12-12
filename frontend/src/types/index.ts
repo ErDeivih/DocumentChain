@@ -298,6 +298,7 @@ export interface FolderPath {
  */
 export interface VerificationResult {
     exists: boolean;
+    reason?: string;
     document?: {
     id: string;
     name: string;

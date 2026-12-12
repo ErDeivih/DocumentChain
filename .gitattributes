@@ -1,0 +1,11 @@
+# Los scripts que se ejecutan dentro de Linux (contenedores) deben usar LF.
+*.sh text eol=lf
+Dockerfile* text eol=lf
+docker-compose.yml text eol=lf
+
+# Scripts de Windows.
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+* text=auto

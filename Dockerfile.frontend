@@ -17,7 +17,18 @@ RUN npm ci --no-audit --prefer-offline
 COPY frontend/ .
 
 ARG VITE_API_URL=/api
-ENV VITE_API_URL=${VITE_API_URL}
+ARG VITE_CHAIN_ID=31337
+ARG VITE_BLOCKCHAIN_RPC_URL=http://localhost:8545
+ARG VITE_CONTRACT_REGISTRY=0x5FbDB2315678afecb367f032d93F642f64180aa3
+ARG VITE_LOCAL_WALLET=true
+ARG VITE_LOCAL_WALLET_INDEX=1
+
+ENV VITE_API_URL=${VITE_API_URL} \
+    VITE_CHAIN_ID=${VITE_CHAIN_ID} \
+    VITE_BLOCKCHAIN_RPC_URL=${VITE_BLOCKCHAIN_RPC_URL} \
+    VITE_CONTRACT_REGISTRY=${VITE_CONTRACT_REGISTRY} \
+    VITE_LOCAL_WALLET=${VITE_LOCAL_WALLET} \
+    VITE_LOCAL_WALLET_INDEX=${VITE_LOCAL_WALLET_INDEX}
 
 RUN npm run build
 
@@ -28,5 +39,5 @@ COPY --from=builder /app/dist /usr/share/nginx/html
 
 EXPOSE 80
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=5 \
   CMD wget -qO- http://127.0.0.1/health >/dev/null 2>&1 || exit 1

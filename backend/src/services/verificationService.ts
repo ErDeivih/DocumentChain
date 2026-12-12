@@ -20,6 +20,8 @@ import { BlockchainCacheService } from './blockchainCacheService';
  */
 export interface VerificationResult {
   exists: boolean;
+  /** Motivo legible cuando `exists` es false (p. ej. sin registro en cadena). */
+  reason?: string;
   document?: {
     id: string;
     name: string;
@@ -75,13 +77,18 @@ export class VerificationService {
    * @returns Resultado de verificación con datos del documento, versiones, firmas y blockchain
    */
   static async verifyFileByHash(fileBuffer: Buffer): Promise<VerificationResult> {
-    // El seed y el frontend almacenan contentHash con prefijo '0x': '0x' + sha256hex.
-    // calculateHash() devuelve solo el hex sin prefijo → no coincide con lo almacenado en BD.
-    // Fix: añadir '0x' para que la búsqueda WHERE contentHash = ... encuentre el documento.
-    const contentHash = '0x' + calculateHash(fileBuffer);
-    
+    // El frontend guarda el hash sin prefijo y el seed lo guarda con '0x': se aceptan ambos.
+    // También se busca en el hash de cada versión, para que un archivo antiguo siga verificándose.
+    const hash = calculateHash(fileBuffer);
+    const candidates = [hash, '0x' + hash];
+
     const document = await prisma.document.findFirst({
-      where: { contentHash },
+      where: {
+        OR: [
+          { contentHash: { in: candidates } },
+          { versions: { some: { contentHash: { in: candidates } } } },
+        ],
+      },
       include: {
         owner: { select: { username: true } },
         versions: { include: { user: { select: { username: true } } } },
@@ -137,30 +144,39 @@ export class VerificationService {
    * @returns Resultado de verificación con datos del documento, versiones, firmas y blockchain
    */
   static async verifyByBlockchainId(blockchainId: string, matchedVersionHint?: number): Promise<VerificationResult> {
+    const document = await prisma.document.findFirst({
+      where: { blockchainId },
+      include: {
+        owner: { select: { username: true } },
+        versions: { include: { user: { select: { username: true } } } },
+        signatures: {
+          include: {
+            user: { select: { username: true } },
+            signerWallet: { select: { walletAddress: true } },
+          }
+        },
+      },
+    });
+
     try {
       const contracts = getContracts();
       const docData = await contracts.documentRegistry.getDocument(blockchainId);
 
-      const document = await prisma.document.findFirst({
-        where: { blockchainId },
-        include: {
-          owner: { select: { username: true } },
-          versions: { include: { user: { select: { username: true } } } },
-          signatures: {
-            include: {
-              user: { select: { username: true } },
-              signerWallet: { select: { walletAddress: true } },
-            }
-          },
-        },
-      });
+      // La cadena es la fuente de verdad: sin registro on-chain, no hay nada
+      // que verificar aunque la base de datos conserve el documento.
+      if (docData.owner === ethers.ZeroAddress) {
+        return {
+          exists: false,
+          reason: 'Este documento no existe en la cadena actual: no hay registro on-chain que lo respalde.',
+        };
+      }
 
       if (document) {
-        return this.buildVerificationResult(document, matchedVersionHint);
+        return this.buildVerificationResult(document, matchedVersionHint, docData);
       }
 
       return {
-        exists: docData.owner !== ethers.ZeroAddress,
+        exists: true,
         blockchain: {
           documentId: blockchainId,
           ipfsHash: '',
@@ -172,25 +188,11 @@ export class VerificationService {
         },
       };
     } catch (error) {
-      const document = await prisma.document.findFirst({
-        where: { blockchainId },
-        include: {
-          owner: { select: { username: true } },
-          versions: { include: { user: { select: { username: true } } } },
-          signatures: {
-            include: {
-              user: { select: { username: true } },
-              signerWallet: { select: { walletAddress: true } },
-            }
-          },
-        },
-      });
-
-      if (!document) {
-        return { exists: false };
-      }
-
-      return this.buildVerificationResult(document, matchedVersionHint);
+      logBlockchainError('Fetch blockchain data', error as Error);
+      return {
+        exists: false,
+        reason: 'No se pudo comprobar el documento contra la cadena: el nodo no responde.',
+      };
     }
   }
 
@@ -204,33 +206,60 @@ export class VerificationService {
   private static async buildVerificationResult(
     document: any,
     matchedVersionHint?: number,
+    preloadedDocData?: any,
   ): Promise<VerificationResult> {
+    // Sin identificador on-chain solo hay base de datos: no se puede verificar.
+    if (!document.blockchainId) {
+      return {
+        exists: false,
+        reason: 'Este documento no está registrado en la cadena; no hay nada on-chain que lo respalde.',
+      };
+    }
+
+    let docData = preloadedDocData;
+    if (!docData) {
+      try {
+        const contracts = getContracts();
+        docData = await contracts.documentRegistry.getDocument(document.blockchainId);
+      } catch (error) {
+        logBlockchainError('Fetch blockchain data', error as Error);
+        return {
+          exists: false,
+          reason: 'No se pudo comprobar el documento contra la cadena: el nodo no responde.',
+        };
+      }
+    }
+
+    if (docData.owner === ethers.ZeroAddress) {
+      return {
+        exists: false,
+        reason: 'Este documento no existe en la cadena actual. La base de datos lo conserva, pero no hay registro on-chain que lo respalde.',
+      };
+    }
+
     let blockchainInfo;
     let blockchainDoc;
     let contentHashVerified: boolean | undefined;
     try {
-      if (document.blockchainId) {
-        blockchainDoc = await BlockchainQueries.getDocument(document.blockchainId);
-        const contracts = getContracts();
-        const docData = await contracts.documentRegistry.getDocument(document.blockchainId);
-        const currentVersion = Number(docData.currentVersion || 0);
-        const versionData = currentVersion > 0
-          ? await contracts.documentRegistry.getVersion(document.blockchainId, currentVersion)
-          : null;
-        blockchainInfo = {
-          documentId: document.blockchainId,
-          ipfsHash: versionData?.ipfsCid || '',
-          metadataHash: versionData?.encryptedKeyHash || '',
-          owner: docData.owner,
-          isDeleted: Boolean(docData.isDeleted),
-          blockNumber: 0,
-          transactionHash: document.blockchainTxHash || '',
-        };
-        if (versionData?.contentHash) {
-          const dbVersion = document.versions.find((v: any) => v.versionNumber === currentVersion);
-          if (dbVersion?.contentHash) {
-            contentHashVerified = versionData.contentHash === dbVersion.contentHash;
-          }
+      blockchainDoc = await BlockchainQueries.getDocument(document.blockchainId);
+      const contracts = getContracts();
+      const currentVersion = Number(docData.currentVersion || 0);
+      const versionData = currentVersion > 0
+        ? await contracts.documentRegistry.getVersion(document.blockchainId, currentVersion)
+        : null;
+      blockchainInfo = {
+        documentId: document.blockchainId,
+        ipfsHash: versionData?.ipfsCid || '',
+        metadataHash: versionData?.encryptedKeyHash || '',
+        owner: docData.owner,
+        isDeleted: Boolean(docData.isDeleted),
+        blockNumber: 0,
+        transactionHash: document.blockchainTxHash || '',
+      };
+      if (versionData?.contentHash) {
+        const dbVersion = document.versions.find((v: any) => v.versionNumber === currentVersion);
+        if (dbVersion?.contentHash) {
+          contentHashVerified = versionData.contentHash === dbVersion.contentHash;
         }
       }
     } catch (error) {
