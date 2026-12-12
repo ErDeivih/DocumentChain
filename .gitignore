@@ -105,6 +105,9 @@ _remove_*.py
 _replace_*.py
 *.bat
 *.ps1
+# Arranque local (sí se versiona)
+!iniciar.ps1
+!iniciar.cmd
 temp_*.ts
 class-design-models.puml
 compile-pdf.bat
