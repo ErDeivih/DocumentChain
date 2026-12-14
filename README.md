@@ -4,6 +4,14 @@ Plataforma web para guardar documentos cifrados, conservar el historial de sus v
 
 Es el Trabajo de Fin de Grado de David Pérez Velasco (Grado en Ingeniería Informática, Universidad de Salamanca, julio de 2026). Es un **prototipo académico**: se ha validado en una red local, el contrato no ha pasado una auditoría y no hay despliegue público. Sirve para estudiar y probar el flujo, no para guardar documentos reales.
 
+<img src="docs/capturas/05-mis-documentos.png" alt="Pantalla «Mis documentos» de DocumentChain" width="820" />
+
+## Capturas
+
+| Mis documentos | Verificación correcta | Verificación de uno alterado |
+|---|---|---|
+| <img src="docs/capturas/05-mis-documentos.png" alt="Lista de documentos del usuario" width="270" /> | <img src="docs/capturas/09-verificar-ok.png" alt="Un documento que verifica bien" width="270" /> | <img src="docs/capturas/10-verificar-alterado.png" alt="Un documento alterado, detectado" width="270" /> |
+
 ## Arranque en un comando
 
 Requisito: **Docker Desktop** (Windows/macOS) o Docker Engine + Compose (Linux). No hace falta Node ni MetaMask para la demo.
@@ -163,6 +171,14 @@ La copia de este repositorio trae una suite de 108 pruebas: el 11/12/2026 pasaba
 - La firma es criptográfica; no es una firma electrónica cualificada (eIDAS).
 - Sin firma colectiva, sin aplicación móvil y sin despliegue público.
 - Es una demo para tu propio equipo: los puertos solo escuchan en `127.0.0.1` y trae secretos de desarrollo (`JWT_SECRET`, `JWT_REFRESH_SECRET`, `ADMIN_REGISTRATION_SECRET`) y cuentas de prueba públicas de Hardhat. No expongas estos puertos fuera de tu equipo; si lo haces, pon secretos propios en `.env`.
+
+## Licencia
+
+Este repositorio **no tiene fichero `LICENSE`**: no puede darse por licenciado. Si quieres usarlo o reutilizarlo, pregúntale antes al autor.
+
+## Presentación
+
+[Ficha de presentación en el portfolio](https://davidperezvelasco.github.io/proyectos/documentchain/)
 
 ## English (short version)
 
